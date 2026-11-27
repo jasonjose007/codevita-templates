@@ -10,7 +10,9 @@
 
 // Overflow-safe midpoint for any lo <= hi in [LLONG_MIN, LLONG_MAX].
 inline long long safeMid(long long lo, long long hi) {
-    return (lo & hi) + ((lo ^ hi) >> 1);
+    unsigned long long ulo = static_cast<unsigned long long>(lo);
+    unsigned long long uhi = static_cast<unsigned long long>(hi);
+    return static_cast<long long>(ulo + (uhi - ulo) / 2ULL);
 }
 
 // Find the FIRST (smallest) value x in [lo, hi] for which pred(x) == true.

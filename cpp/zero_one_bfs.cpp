@@ -45,7 +45,9 @@ std::vector<long long> zeroOneBFS(const Graph01& adj, int src, int n) {
 }
 
 // 0-1 BFS on a 2D grid. grid[r][c] == 0 is walkable; moveCost[r][c] must be 0 or 1.
-// Returns empty vector for empty grids; throws std::invalid_argument on ragged grids or invalid costs.
+// Validates rectangularity (including zero-width grids) and matching moveCost dimensions.
+// Returns {} for empty or zero-width grids. Throws std::invalid_argument on malformed inputs
+// or out-of-bounds source coordinates on non-empty grids.
 std::vector<std::vector<long long>> gridZeroOneBFS(
     const std::vector<std::vector<int>>& grid,
     int sr, int sc,
@@ -53,17 +55,13 @@ std::vector<std::vector<long long>> gridZeroOneBFS(
 {
     int R = static_cast<int>(grid.size());
     int C = R > 0 ? static_cast<int>(grid[0].size()) : 0;
-    if (R == 0 || C == 0) {
-        if (!moveCost.empty() && static_cast<int>(moveCost.size()) != R) {
-            throw std::invalid_argument("Mismatched grid and moveCost dimensions");
-        }
-        return {};
-    }
+
     if (static_cast<int>(moveCost.size()) != R) {
         throw std::invalid_argument("Mismatched grid and moveCost row count");
     }
     for (int r = 0; r < R; ++r) {
-        if (static_cast<int>(grid[r].size()) != C || static_cast<int>(moveCost[r].size()) != C) {
+        if (static_cast<int>(grid[r].size()) != C ||
+            static_cast<int>(moveCost[r].size()) != C) {
             throw std::invalid_argument("Non-rectangular grid or moveCost");
         }
         for (int c = 0; c < C; ++c) {
@@ -73,8 +71,15 @@ std::vector<std::vector<long long>> gridZeroOneBFS(
         }
     }
 
+    if (R == 0 || C == 0) {
+        return {};
+    }
+    if (sr < 0 || sr >= R || sc < 0 || sc >= C) {
+        throw std::invalid_argument("Source coordinates out of bounds");
+    }
+
     std::vector<std::vector<long long>> dist(R, std::vector<long long>(C, INF01));
-    if (sr < 0 || sr >= R || sc < 0 || sc >= C || grid[sr][sc] != 0) {
+    if (grid[sr][sc] != 0) {
         return dist;
     }
 

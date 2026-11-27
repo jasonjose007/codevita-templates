@@ -133,10 +133,11 @@ std::vector<std::vector<int>> multiSourceBFS4(
 }
 
 // Reconstruct path from source to (er, ec) using parent table.
-// Returns empty vector if target is out of bounds.
+// Returns empty vector if target is out of bounds or (when sr, sc provided) unreachable.
 std::vector<std::pair<int, int>> gridReconstructPath(
     const std::vector<std::vector<std::pair<int, int>>>& parent,
-    int er, int ec)
+    int er, int ec,
+    int sr = -1, int sc = -1)
 {
     int R = static_cast<int>(parent.size());
     int C = R > 0 ? static_cast<int>(parent[0].size()) : 0;
@@ -152,6 +153,7 @@ std::vector<std::pair<int, int>> gridReconstructPath(
         c = pc;
     }
     if (!inBounds(r, c, R, C)) return {};
+    if (sr != -1 && sc != -1 && (r != sr || c != sc)) return {};
     path.push_back({r, c});
     std::reverse(path.begin(), path.end());
     return path;
