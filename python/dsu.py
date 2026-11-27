@@ -1,35 +1,31 @@
 # dsu.py — Path-compressed Disjoint Set Union (Union-Find) class
-# with union by size, component count, and connected() query.
+# with union by size, component count, and bounds-checked operations.
 # Time: O(α(N)) per operation (near-constant)  Space: O(N)
-
-from typing import List
 
 
 class DSU:
     """Disjoint Set Union (Union-Find) with path compression + union by size."""
 
     def __init__(self, n: int) -> None:
-        """Initialize with n elements labeled 0..n-1.
-
-        Args:
-            n: number of elements.
-        """
-        self.parent: List[int] = list(range(n))
-        self.size: List[int] = [1] * n
-        self.components: int = n  # number of distinct components
+        """Initialize with n elements labeled 0..n-1. Raises ValueError if n < 0."""
+        if n < 0:
+            raise ValueError("DSU size must be non-negative")
+        self.n: int = n
+        self.parent: list[int] = list(range(n))
+        self.size: list[int] = [1] * n
+        self.components: int = n
 
     def find(self, x: int) -> int:
-        """Find root of x with path compression (iterative path halving)."""
+        """Find root of x with iterative path halving."""
+        if not (0 <= x < self.n):
+            raise IndexError(f"DSU index {x} out of range [0, {self.n})")
         while self.parent[x] != x:
-            self.parent[x] = self.parent[self.parent[x]]  # path halving
+            self.parent[x] = self.parent[self.parent[x]]
             x = self.parent[x]
         return x
 
     def union(self, a: int, b: int) -> bool:
-        """Unite the sets containing a and b.
-
-        Returns True if they were in different sets (a merge happened).
-        """
+        """Unite the sets containing a and b. Returns True if merged."""
         ra, rb = self.find(a), self.find(b)
         if ra == rb:
             return False

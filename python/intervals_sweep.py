@@ -1,29 +1,26 @@
 # intervals_sweep.py — Interval merger and sweep-line maximum overlap counter.
-# Handles exact boundary ties correctly with event-based sweep line.
+# Validates start <= end and handles exact boundary ties cleanly.
 # Time: O(N log N)  Space: O(N)
 
-from typing import List, Tuple
+
+def _validate_intervals(intervals: list[tuple[int, int]]) -> None:
+    for start, end in intervals:
+        if start > end:
+            raise ValueError(f"Invalid interval ({start}, {end}): start > end")
 
 
 def merge_intervals(
-    intervals: List[Tuple[int, int]]
-) -> List[Tuple[int, int]]:
-    """Merge overlapping or touching intervals.
-
-    Args:
-        intervals: list of (start, end) inclusive pairs.
-
-    Returns:
-        Sorted list of merged non-overlapping intervals.
-        Example: [(1,3),(2,6),(8,10)] -> [(1,6),(8,10)]
-    """
+    intervals: list[tuple[int, int]],
+) -> list[tuple[int, int]]:
+    """Merge overlapping or touching intervals [start, end] (inclusive)."""
+    _validate_intervals(intervals)
     if not intervals:
         return []
     intervals = sorted(intervals)
-    merged: List[Tuple[int, int]] = [intervals[0]]
+    merged: list[tuple[int, int]] = [intervals[0]]
 
     for start, end in intervals[1:]:
-        if start <= merged[-1][1] + 1:  # overlapping or touching
+        if start <= merged[-1][1] + 1:
             merged[-1] = (merged[-1][0], max(merged[-1][1], end))
         else:
             merged.append((start, end))
@@ -32,26 +29,21 @@ def merge_intervals(
 
 
 def max_concurrent_overlap(
-    intervals: List[Tuple[int, int]]
-) -> Tuple[int, int]:
-    """Find the maximum number of intervals overlapping at any single point.
+    intervals: list[tuple[int, int]],
+) -> tuple[int, int]:
+    """Find the maximum number of closed intervals overlapping at any single point.
 
-    Uses coordinate compression via sweep-line events.
-    For inclusive [start, end] intervals: +1 at start, -1 at end+1.
-
-    Args:
-        intervals: list of (start, end) inclusive pairs.
-
-    Returns:
-        (max_overlap, peak_point): maximum simultaneous count and where it occurs.
+    Uses {pos, 0} for start and {pos, 1} for end so starts precede ends at ties.
+    Returns (max_overlap, peak_point).
     """
+    _validate_intervals(intervals)
     if not intervals:
         return 0, 0
 
-    events: List[Tuple[int, int]] = []
+    events: list[tuple[int, int]] = []
     for start, end in intervals:
-        events.append((start, +1))
-        events.append((end + 1, -1))
+        events.append((start, 0))
+        events.append((end, 1))
 
     events.sort()
 
@@ -59,17 +51,21 @@ def max_concurrent_overlap(
     max_overlap = 0
     peak_point = events[0][0]
 
-    for pos, delta in events:
-        cur += delta
-        if cur > max_overlap:
-            max_overlap = cur
-            peak_point = pos
+    for pos, kind in events:
+        if kind == 0:
+            cur += 1
+            if cur > max_overlap:
+                max_overlap = cur
+                peak_point = pos
+        else:
+            cur -= 1
 
     return max_overlap, peak_point
 
 
 def count_overlap_at(
-    intervals: List[Tuple[int, int]], point: int
+    intervals: list[tuple[int, int]], point: int
 ) -> int:
     """Count how many intervals contain `point` (inclusive endpoints)."""
+    _validate_intervals(intervals)
     return sum(1 for s, e in intervals if s <= point <= e)

@@ -1,23 +1,33 @@
 // intervals_sweep.cpp — Overlapping interval merger and sweep-line maximum
-// concurrent overlap counter (handles exact boundary ties correctly).
+// concurrent overlap counter (overflow-safe for LLONG_MAX bounds).
 // Time: O(N log N)  Space: O(N)
 
-#include <vector>
 #include <algorithm>
+#include <climits>
+#include <stdexcept>
+#include <utility>
+#include <vector>
 
-// Merge overlapping intervals. Input: list of {start, end} (inclusive).
-// Returns merged intervals sorted by start, touching intervals are also merged.
-// Example: {{1,3},{2,6},{8,10}} -> {{1,6},{8,10}}
+// Merge overlapping or adjacent integer intervals [start, end] (inclusive).
+// Throws std::invalid_argument if any interval has start > end.
 std::vector<std::pair<long long, long long>> mergeIntervals(
     std::vector<std::pair<long long, long long>> intervals)
 {
+    for (const auto& [l, r] : intervals) {
+        if (l > r) {
+            throw std::invalid_argument("Invalid interval: start > end");
+        }
+    }
     if (intervals.empty()) return {};
     std::sort(intervals.begin(), intervals.end());
+
     std::vector<std::pair<long long, long long>> merged;
     merged.push_back(intervals[0]);
-    for (size_t i = 1; i < intervals.size(); i++) {
-        if (intervals[i].first <= merged.back().second + 1) {
-            merged.back().second = std::max(merged.back().second, intervals[i].second);
+    for (size_t i = 1; i < intervals.size(); ++i) {
+        long long curEnd = merged.back().second;
+        if (intervals[i].first <= curEnd ||
+            (curEnd != LLONG_MAX && intervals[i].first == curEnd + 1)) {
+            merged.back().second = std::max(curEnd, intervals[i].second);
         } else {
             merged.push_back(intervals[i]);
         }
@@ -25,30 +35,40 @@ std::vector<std::pair<long long, long long>> mergeIntervals(
     return merged;
 }
 
-// Sweep-line: count the maximum number of intervals overlapping at any point.
-// Uses events: +1 at start, -1 at end+1 (for inclusive [start,end] intervals).
-// If intervals are half-open [start, end), use -1 at end directly.
-// Returns {maxOverlap, peakPoint} — the maximum simultaneous count and where it occurs.
+// Sweep-line: count maximum number of closed intervals [start, end] overlapping at any point.
+// Uses {pos, 0} for start and {pos, 1} for end so starts sort before ends at ties.
+// Returns {maxOverlap, peakPoint}. Throws std::invalid_argument if start > end.
 std::pair<int, long long> maxConcurrentOverlap(
     const std::vector<std::pair<long long, long long>>& intervals)
 {
+    for (const auto& [l, r] : intervals) {
+        if (l > r) {
+            throw std::invalid_argument("Invalid interval: start > end");
+        }
+    }
     if (intervals.empty()) return {0, 0};
-    // Events: {position, delta}: +1 for start, -1 after end
+
+    // Event: {coordinate, type} where 0 = start, 1 = end
     std::vector<std::pair<long long, int>> events;
     events.reserve(intervals.size() * 2);
-    for (auto [l, r] : intervals) {
-        events.push_back({l,    +1});
-        events.push_back({r + 1, -1});
+    for (const auto& [l, r] : intervals) {
+        events.push_back({l, 0});
+        events.push_back({r, 1});
     }
     std::sort(events.begin(), events.end());
 
-    int cur = 0, maxCount = 0;
+    int cur = 0;
+    int maxCount = 0;
     long long peak = events[0].first;
-    for (auto [pos, delta] : events) {
-        cur += delta;
-        if (cur > maxCount) {
-            maxCount = cur;
-            peak = pos;
+    for (const auto& [pos, type] : events) {
+        if (type == 0) {
+            ++cur;
+            if (cur > maxCount) {
+                maxCount = cur;
+                peak = pos;
+            }
+        } else {
+            --cur;
         }
     }
     return {maxCount, peak};

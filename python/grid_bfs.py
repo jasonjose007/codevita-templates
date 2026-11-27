@@ -1,51 +1,61 @@
 # grid_bfs.py — Single-source and multi-source 4-dir / 8-dir 2D grid BFS
-# using collections.deque. Supports path reconstruction.
+# using collections.deque. Supports path reconstruction and empty/ragged checks.
 # Time: O(R*C)  Space: O(R*C)
 
 from collections import deque
-from typing import List, Tuple, Optional, Dict
+from typing import Optional
 
 # 4-directional moves: up, down, left, right
-DIRS4 = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+DIRS4: list[tuple[int, int]] = [(-1, 0), (1, 0), (0, -1), (0, 1)]
 
 # 8-directional moves (adds 4 diagonals)
-DIRS8 = [(-1,-1),(-1,0),(-1,1),(0,-1),(0,1),(1,-1),(1,0),(1,1)]
+DIRS8: list[tuple[int, int]] = [
+    (-1, -1), (-1, 0), (-1, 1),
+    (0, -1),           (0, 1),
+    (1, -1),  (1, 0),  (1, 1),
+]
 
 
 def in_bounds(r: int, c: int, rows: int, cols: int) -> bool:
     return 0 <= r < rows and 0 <= c < cols
 
 
+def _validate_grid(grid: list[list[int]]) -> tuple[int, int]:
+    rows = len(grid)
+    cols = len(grid[0]) if rows > 0 else 0
+    for row in grid:
+        if len(row) != cols:
+            raise ValueError("Grid must be rectangular")
+    return rows, cols
+
+
 def grid_bfs(
-    grid: List[List[int]],
-    sr: int, sc: int,
-    dirs: list = DIRS4,
+    grid: list[list[int]],
+    sr: int,
+    sc: int,
+    dirs: list[tuple[int, int]] = DIRS4,
     blocked_val: int = 1,
-) -> Tuple[List[List[int]], Dict[Tuple[int,int], Optional[Tuple[int,int]]]]:
+) -> tuple[list[list[int]], dict[tuple[int, int], Optional[tuple[int, int]]]]:
     """Single-source BFS on a 2D grid.
 
-    Args:
-        grid: 2D grid where blocked_val means impassable.
-        sr, sc: source row and column.
-        dirs: DIRS4 or DIRS8 for 4- or 8-directional movement.
-        blocked_val: cell value that blocks movement.
-
-    Returns:
-        (dist, parent):
-            dist[r][c] = minimum steps from (sr,sc), or -1 if unreachable.
-            parent[(r,c)] = predecessor cell, or None for the source.
+    Returns (dist, parent). Returns ([], {}) for empty grids.
+    Raises ValueError if grid is ragged or (sr, sc) is out of bounds.
     """
-    rows, cols = len(grid), len(grid[0])
-    dist: List[List[int]] = [[-1]*cols for _ in range(rows)]
-    parent: Dict[Tuple[int,int], Optional[Tuple[int,int]]] = {}
+    rows, cols = _validate_grid(grid)
+    if rows == 0 or cols == 0:
+        return [], {}
+    if not in_bounds(sr, sc, rows, cols):
+        raise ValueError(f"Source ({sr}, {sc}) out of bounds for {rows}x{cols} grid")
+
+    dist: list[list[int]] = [[-1] * cols for _ in range(rows)]
+    parent: dict[tuple[int, int], Optional[tuple[int, int]]] = {}
 
     if grid[sr][sc] == blocked_val:
         return dist, parent
 
     dist[sr][sc] = 0
     parent[(sr, sc)] = None
-    q: deque = deque()
-    q.append((sr, sc))
+    q: deque[tuple[int, int]] = deque([(sr, sc)])
 
     while q:
         r, c = q.popleft()
@@ -60,28 +70,27 @@ def grid_bfs(
 
 
 def multi_source_bfs(
-    grid: List[List[int]],
-    sources: List[Tuple[int,int]],
-    dirs: list = DIRS4,
+    grid: list[list[int]],
+    sources: list[tuple[int, int]],
+    dirs: list[tuple[int, int]] = DIRS4,
     blocked_val: int = 1,
-) -> List[List[int]]:
+) -> list[list[int]]:
     """Multi-source BFS: seeds all sources at distance 0 simultaneously.
 
-    Args:
-        grid: 2D grid.
-        sources: list of (row, col) starting points (must be walkable).
-        dirs: DIRS4 or DIRS8.
-        blocked_val: impassable cell value.
-
-    Returns:
-        dist[r][c] = distance to nearest source, or -1 if unreachable.
+    Returns [] for empty grids. Raises ValueError if grid is ragged or any
+    source coordinate is out of bounds.
     """
-    rows, cols = len(grid), len(grid[0])
-    dist: List[List[int]] = [[-1]*cols for _ in range(rows)]
-    q: deque = deque()
+    rows, cols = _validate_grid(grid)
+    if rows == 0 or cols == 0:
+        return []
+
+    dist: list[list[int]] = [[-1] * cols for _ in range(rows)]
+    q: deque[tuple[int, int]] = deque()
 
     for sr, sc in sources:
-        if in_bounds(sr, sc, rows, cols) and grid[sr][sc] != blocked_val and dist[sr][sc] == -1:
+        if not in_bounds(sr, sc, rows, cols):
+            raise ValueError(f"Source ({sr}, {sc}) out of bounds for {rows}x{cols} grid")
+        if grid[sr][sc] != blocked_val and dist[sr][sc] == -1:
             dist[sr][sc] = 0
             q.append((sr, sc))
 
@@ -97,17 +106,23 @@ def multi_source_bfs(
 
 
 def reconstruct_path(
-    parent: Dict[Tuple[int,int], Optional[Tuple[int,int]]],
-    er: int, ec: int
-) -> List[Tuple[int,int]]:
+    parent: dict[tuple[int, int], Optional[tuple[int, int]]],
+    er: int,
+    ec: int,
+    rows: Optional[int] = None,
+    cols: Optional[int] = None,
+) -> list[tuple[int, int]]:
     """Reconstruct path from BFS source to (er, ec) using parent dict.
 
-    Returns list of cells from source to target, or [] if unreachable.
+    Validates target bounds if rows and cols are provided.
+    Returns [] if target is unreachable.
     """
+    if rows is not None and cols is not None and not in_bounds(er, ec, rows, cols):
+        raise ValueError(f"Target ({er}, {ec}) out of bounds for {rows}x{cols} grid")
     if (er, ec) not in parent:
         return []
-    path = []
-    cur: Optional[Tuple[int,int]] = (er, ec)
+    path: list[tuple[int, int]] = []
+    cur: Optional[tuple[int, int]] = (er, ec)
     while cur is not None:
         path.append(cur)
         cur = parent[cur]

@@ -2,11 +2,13 @@
 // line-by-line integer/token parsing for messy multi-delimiter inputs.
 // Time: O(N) per parse  Space: O(N) for token storage
 
-#include <string>
-#include <sstream>
-#include <vector>
-#include <iostream>
 #include <algorithm>
+#include <cctype>
+#include <iostream>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 // Call once at the start of main() for maximum I/O speed.
 inline void fastIO() {
@@ -14,18 +16,21 @@ inline void fastIO() {
     std::cin.tie(nullptr);
 }
 
-// Trim leading and trailing whitespace (space, tab, \r, \n).
+// Trim leading and trailing whitespace using std::isspace safely.
 inline std::string trim(const std::string& s) {
-    const std::string ws = " \t\r\n";
-    size_t start = s.find_first_not_of(ws);
-    if (start == std::string::npos) return "";
-    size_t end = s.find_last_not_of(ws);
+    size_t start = 0;
+    while (start < s.size() && std::isspace(static_cast<unsigned char>(s[start]))) {
+        ++start;
+    }
+    if (start == s.size()) return "";
+    size_t end = s.size() - 1;
+    while (end > start && std::isspace(static_cast<unsigned char>(s[end]))) {
+        --end;
+    }
     return s.substr(start, end - start + 1);
 }
 
-// Split `s` by a single character delimiter; trims each token.
-// Returns a vector of non-empty trimmed tokens.
-// Example: split("1, 2,  3", ',') -> {"1","2","3"}
+// Split `s` by a single character delimiter; trims each token and skips empties.
 std::vector<std::string> split(const std::string& s, char delim) {
     std::vector<std::string> tokens;
     std::istringstream stream(s);
@@ -37,27 +42,38 @@ std::vector<std::string> split(const std::string& s, char delim) {
     return tokens;
 }
 
-// Parse all integers from a string regardless of mixed delimiters.
-// Works on lines like "3 5; 7,  2\t8" -> {3,5,7,2,8}
+// Parse all valid 64-bit integers from a string with mixed delimiters.
+// Safely ignores standalone '-', '-abc', and out-of-range numeric tokens.
 std::vector<long long> parseInts(const std::string& line) {
     std::vector<long long> nums;
     std::string cur;
-    for (char c : line) {
-        if (std::isdigit(c) || (c == '-' && cur.empty())) {
-            cur += c;
-        } else {
-            if (!cur.empty()) {
+    auto flush = [&]() {
+        if (!cur.empty() && cur != "-") {
+            try {
                 nums.push_back(std::stoll(cur));
-                cur.clear();
+            } catch (const std::out_of_range&) {
+                // Ignore tokens exceeding signed 64-bit range.
             }
         }
+        cur.clear();
+    };
+
+    for (char ch : line) {
+        unsigned char uc = static_cast<unsigned char>(ch);
+        if (std::isdigit(uc)) {
+            cur += ch;
+        } else if (ch == '-') {
+            if (!cur.empty()) flush();
+            cur = "-";
+        } else {
+            flush();
+        }
     }
-    if (!cur.empty()) nums.push_back(std::stoll(cur));
+    flush();
     return nums;
 }
 
-// Read all tokens from stdin as strings (space/newline separated).
-// Use when input is well-structured but you want buffered token access.
+// Read all whitespace-separated tokens from stdin.
 std::vector<std::string> readAllTokens() {
     std::vector<std::string> tokens;
     std::string t;
@@ -70,8 +86,7 @@ std::vector<std::string> readAllLines() {
     std::vector<std::string> lines;
     std::string line;
     while (std::getline(std::cin, line)) {
-        std::string t = trim(line);
-        lines.push_back(t);
+        lines.push_back(trim(line));
     }
     return lines;
 }
