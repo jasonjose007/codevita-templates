@@ -12,7 +12,8 @@
 inline long long safeMid(long long lo, long long hi) {
     unsigned long long ulo = static_cast<unsigned long long>(lo);
     unsigned long long uhi = static_cast<unsigned long long>(hi);
-    return static_cast<long long>(ulo + (uhi - ulo) / 2ULL);
+    unsigned long long delta = uhi - ulo;
+    return lo + static_cast<long long>(delta / 2ULL);
 }
 
 // Find the FIRST (smallest) value x in [lo, hi] for which pred(x) == true.
